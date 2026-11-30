@@ -101,7 +101,12 @@ const env = {
   OPENCLAW_CONFIG_PATH: configPath,
   OPENCLAW_PROFILE: PROFILE,
   TMPDIR: TMP, TMP: TMP, TEMP: TMP,
-  OPENCLAW_INTERNAL_WORKER_TMPDIR: TMP,
+  // Leave OPENCLAW_INTERNAL_WORKER_TMPDIR unset, exactly like the official
+  // published-driver cell. The updater's managed-service doctor child re-resolves
+  // the preferred temp root across the service-env boundary; a custom worker
+  // tmpdir set here can be dropped there, so the parent's result path and the
+  // child's resolved root diverge ("Unsafe post-install doctor result path").
+  // Unset => both sides default to /tmp/openclaw consistently.
   OPENCLAW_NO_ONBOARD: "1",
   OPENCLAW_NO_PROMPT: "1",
   OPENCLAW_SKIP_PROVIDERS: "1",
