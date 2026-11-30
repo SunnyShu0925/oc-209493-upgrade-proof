@@ -180,7 +180,12 @@ try {
   const finalSteps = finalJson?.run?.steps ?? [];
   const finalDoctorWarnings = finalSteps.filter((s) => String(s.step ?? "").startsWith("warning:finalize:doctor")).map((s) => s.detail);
   out.finalDoctorWarnings = finalDoctorWarnings;
-  out.finalGuidance = finalDoctorWarnings.filter((w) => GUIDANCE.test(String(w)));
+  // The guidance is published as a structured run step; match by detail across all
+  // steps (the step name is not necessarily warning:finalize:doctor) and record the
+  // exact step names so the proof quotes the real publication path.
+  const finalGuidanceSteps = finalSteps.filter((s) => GUIDANCE.test(String(s.detail ?? "")));
+  out.finalGuidance = finalGuidanceSteps.map((s) => s.detail);
+  out.finalGuidanceStepNames = finalGuidanceSteps.map((s) => s.step);
   out.finalPostUpdateDoctor = finalJson?.postUpdate?.doctor ?? null;
   out.finalPostUpdateGuidance = (finalJson?.postUpdate?.doctor?.warnings ?? []).filter((w) => GUIDANCE.test(String(w)));
 
@@ -197,7 +202,9 @@ try {
   const savedSteps = lastRun?.steps ?? [];
   const savedDoctorWarnings = savedSteps.filter((s) => String(s.step ?? "").startsWith("warning:finalize:doctor")).map((s) => s.detail);
   out.savedDoctorWarnings = savedDoctorWarnings;
-  out.savedGuidance = savedDoctorWarnings.filter((w) => GUIDANCE.test(String(w)));
+  const savedGuidanceSteps = savedSteps.filter((s) => GUIDANCE.test(String(s.detail ?? "")));
+  out.savedGuidance = savedGuidanceSteps.map((s) => s.detail);
+  out.savedGuidanceStepNames = savedGuidanceSteps.map((s) => s.step);
   out.runIdMatches = out.finalRunId != null && out.finalRunId === out.savedRunId;
 
   // --- preservation -----------------------------------------------------------
