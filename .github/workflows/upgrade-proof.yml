@@ -1,0 +1,93 @@
+name: published-driver-upgrade-proof
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_ref:
+        description: "PR branch in SunnyShu0925/openclaw"
+        required: true
+        default: "fix/209460-node-launcher-repair-warning"
+      driver_version:
+        description: "Published latest stable driver version"
+        required: true
+        default: "2026.11.12"
+
+permissions:
+  contents: read
+
+jobs:
+  upgrade:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout proof harness
+        uses: actions/checkout@v4
+
+      - name: Checkout reviewed PR head
+        uses: actions/checkout@v4
+        with:
+          repository: SunnyShu0925/openclaw
+          ref: ${{ inputs.pr_ref }}
+          path: openclaw
+          fetch-depth: 1
+
+      - name: Report head identity
+        working-directory: openclaw
+        run: |
+          set -euo pipefail
+          git rev-parse HEAD
+          git log -1 --format='%H %s'
+          test "$(git rev-parse HEAD)" = "ad4b1c2c5d4f2b3055b3fa8f83894eeaa6b5a1d0"
+
+      - name: Setup Node 24.22.1
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.22.1
+
+      - name: Enable systemd user session
+        run: |
+          set -euo pipefail
+          ps -p 1 -o comm=
+          sudo loginctl enable-linger "$(id -un)"
+          sleep 2
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          export XDG_RUNTIME_DIR="/run/user/$(id -u)"
+          systemctl --user is-system-running || true
+          systemctl --user --no-pager list-units --type=service | head -5 || true
+
+      - name: Download packaged candidate (PR head build)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          gh release download candidate-fix -R "${{ github.repository }}" -p openclaw-fix.tgz -D artifacts
+          ls -l artifacts
+          tar -xzOf artifacts/openclaw-fix.tgz package/dist/build-info.json
+
+      - name: Run published-driver upgrade proof
+        env:
+          OPENCLAW_SRC: ${{ github.workspace }}/openclaw
+          CANDIDATE_TGZ: ${{ github.workspace }}/artifacts/openclaw-fix.tgz
+        run: |
+          set -euo pipefail
+          node prove-upgrade.mjs fix
+
+      - name: Summarize artifacts
+        if: always()
+        run: |
+          set +e
+          echo "--- summary ---"
+          cat artifacts/summary.json 2>/dev/null
+          echo "--- update stdout (tail) ---"
+          tail -c 3000 artifacts/update-stdout.txt 2>/dev/null
+          echo "--- update stderr (tail) ---"
+          tail -c 2000 artifacts/update-stderr.txt 2>/dev/null
+
+      - name: Upload artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: upgrade-proof-artifacts
+          path: artifacts
+          if-no-files-found: warn
