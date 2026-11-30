@@ -144,10 +144,21 @@ try {
   out.driverInstalledVersion = (await readJson(path.join(PACKAGE_ROOT, "package.json"))).version;
 
   // --- real stopped legacy node systemd user unit ----------------------------
+  // Carry the same identity selectors a real `openclaw node install` writes
+  // (resolveNodeServiceIdentityEnvironment). The updater derives its admission /
+  // doctor env from the inspected service definition and DROPS any selector the
+  // unit does not declare (applyManagedServiceSelectorEnv). Without OPENCLAW_PROFILE
+  // here the doctor child falls back to the default profile, looks for the default
+  // openclaw-node.service, never finds this profile-suffixed unit, and publishes no
+  // node-launcher guidance. Declaring the profile keeps the doctor on this identity.
   const legacyUnit =
     "[Unit]\nDescription=OpenClaw Node Host (legacy upgrade proof fixture)\n[Service]\n" +
     `ExecStart=${NODE} ${PACKAGE_ROOT}/dist/index.js node run --display-name proof\n` +
-    'Environment="OPENCLAW_SERVICE_KIND=node"\n[Install]\nWantedBy=default.target\n';
+    'Environment="OPENCLAW_SERVICE_KIND=node"\n' +
+    'Environment="OPENCLAW_SERVICE_MARKER=openclaw"\n' +
+    `Environment="OPENCLAW_PROFILE=${PROFILE}"\n` +
+    `Environment="OPENCLAW_SYSTEMD_UNIT=${UNIT_NAME}"\n` +
+    "[Install]\nWantedBy=default.target\n";
   await fs.mkdir(unitDir, { recursive: true });
   await fs.writeFile(unitPath, legacyUnit);
   reload();

@@ -79,6 +79,8 @@ jobs:
           set +e
           echo "--- summary ---"
           cat artifacts/summary.json 2>/dev/null
+          echo "--- node-service / skip markers (full stdout+stderr) ---"
+          grep -a -n -i "Node service\|service management skipped\|non-default state\|bypasses the node-host\|repair deferred" artifacts/update-stdout.txt artifacts/update-stderr.txt 2>/dev/null | head -40
           echo "--- update stdout (tail) ---"
           tail -c 3000 artifacts/update-stdout.txt 2>/dev/null
           echo "--- update stderr (tail) ---"
